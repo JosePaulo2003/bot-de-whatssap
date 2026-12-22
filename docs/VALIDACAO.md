@@ -24,3 +24,9 @@ O pacote offline contém código, dependências e manifestos. Credenciais, desti
 Na implantação de 22/12/2026, o banco anterior foi migrado preservando IDs e estados de 31 envios, um atendimento e o destinatário configurado. O histórico anterior foi recuperado. Os três publicadores PHP foram atualizados para aceitar distribuição a vários contatos ou nenhum contato elegível. Verificação HTTPS autenticada confirmou as novas APIs, quatro campos obrigatórios no catálogo e WhatsApp online. Os testes dessa atualização não enviaram novas mensagens reais nem abriram chamados GLPI.
 
 Backups de código, configuração e dados foram mantidos somente nas VMs. Uma reversão para o código anterior exige banco compatível, preservando primeiro os dados produzidos após a atualização. Não restaurar uma fila antiga sem conciliar envios, pois isso pode repetir notificações.
+
+## Menus por perfil
+
+A suíte foi ampliada para 15 testes, aprovados em Windows e Linux. Os novos casos validam o menu da equipe por cadastro ativo, bloqueio de solicitantes/pausados/grupos, ausência de associação LID e resolução pelo envelope ou SDK. Conferência na VM confirmou autorização do contato cuja mensagem foi recebida, serviço ativo e WhatsApp online após a atualização. A exibição no celular pode ser conferida enviando `menu` novamente.
+
+Na bateria real anterior, o destinatário foi corrigido após confirmação pelo operador e associação à mensagem recebida. Os testes de Transportes, SAS, SGRP e Grafana foram repetidos e o operador confirmou a chegada dos quatro avisos. O valor do telefone permanece somente no cadastro privado.

@@ -26,6 +26,14 @@ A constante `MENU` em `src/responses.js` reúne saudação institucional e opç�
 
 A opção 4 marca a conversa como aguardando o relato; a próxima mensagem válida gera um protocolo local. A etapa expira após 30 minutos. A opção 3 consulta apenas protocolos do remetente. `responder PROTOCOLO mensagem` continua o histórico somente quando o remetente é proprietário e o protocolo não está encerrado. A opção 1 fornece o link do GLPI.
 
+### Menu da equipe
+
+`isStaff` consulta os destinatários a cada mensagem: somente cadastro individual ativo com perfil `equipe` recebe `ADMIN_MENU`. Assinaturas de notificação não são necessárias para esse menu. Grupos, solicitantes, contatos pausados e telefones sem associação confirmada continuam sem opções administrativas. O cadastro concede o menu de equipe no WhatsApp; o painel web mantém sua autenticação própria.
+
+As opções 1 a 4 permanecem iguais. A equipe possui também: 5 (link do painel, sem credencial), 6 (até dez protocolos ativos, sem copiar relatos), 7 (contagem da fila) e 8 (orientações GLPI). A opção 9 exibe o menu padrão, e 0 retorna ao administrativo. Enquanto o bot espera um relato após a opção 4, a próxima mensagem é interpretada como relato; usar 0 para cancelar essa etapa.
+
+O WhatsApp pode entregar o remetente como LID. `senderPhone` utiliza `remoteJidAlt` do envelope ou `signalRepository.lidMapping.getPNForLID` do SDK para resolver o telefone. Nunca usa números escritos no texto da conversa para conceder acesso e não adiciona/remove dígitos para comparar permissões. Falha de associação resulta no menu padrão. As entradas são processadas em sequência para preservar as etapas do atendimento durante a resolução assíncrona.
+
 ## Persistência e consistência
 
 - `jobs`: envios e estados pending, sending, sent, failed e cancelled. Deduplicação por origem, evento e destinatário.

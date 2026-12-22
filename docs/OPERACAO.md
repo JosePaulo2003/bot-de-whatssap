@@ -72,6 +72,12 @@ O catálogo reflete os campos e algumas opções observados no formulário insti
 
 O painel continua usando a credencial administrativa existente, compartilhada pela equipe autorizada. O campo responsável registra acompanhamento; não identifica uma conta individual autenticada.
 
+## Menus por perfil no WhatsApp
+
+Contatos individuais ativos com perfil **Equipe interna** recebem automaticamente o menu administrativo: opções 5 a 8 para painel, protocolos ativos, contagem da fila e orientações GLPI. As opções 1 a 4 continuam disponíveis; 9 mostra o menu padrão e 0 retorna ao menu administrativo. Para conceder esse menu a outro integrante, cadastrar seu telefone WhatsApp exato e perfil no painel. Para retirar o acesso, pausar o contato ou mudar para solicitante. O grupo de notificações não concede menu administrativo aos membros do grupo.
+
+O remetente deve ser confirmado pelo WhatsApp; quando não houver associação entre LID e telefone, o bot apresenta somente o menu padrão. Conferir o número com uma mensagem recebida do contato, sem deduzir a remoção ou inclusão do nono dígito. A autenticação do painel web permanece independente.
+
 ## Backup, atualização e reversão
 
 1. Parar `ctic-bot` e copiar `/var/lib/ctic-bot`, `/etc/ctic-bot`, certificado/chave, configuração Nginx e restrições/chaves SSH para armazenamento privado, preservando permissões. A cópia SQLite deve ser consistente.

@@ -8,11 +8,24 @@ function baileysExports(imported) {
   if (typeof makeWASocket !== 'function' || typeof lib.useMultiFileAuthState !== 'function') throw new Error('Exportações Baileys incompatíveis.');
   return { lib, makeWASocket };
 }
+/** Resolve o telefone confirmado pelo WhatsApp para consultar permissões de um remetente LID. */
+async function senderPhone(socket, key) {
+  const phone = /^[1-9][0-9]{9,14}@s\.whatsapp\.net$/;
+  if (phone.test(key.remoteJid || '')) return key.remoteJid;
+  if (!/^[0-9]{5,20}@lid$/.test(key.remoteJid || '')) return '';
+  // A identidade alternativa vem do envelope WhatsApp, nunca do texto enviado pelo contato.
+  if (phone.test(key.remoteJidAlt || '')) return key.remoteJidAlt;
+  try {
+    const mapped = await socket.signalRepository?.lidMapping?.getPNForLID(key.remoteJid);
+    return phone.test(mapped || '') ? mapped : '';
+  } catch { return ''; } // Sem identidade confirmada, o contato continua no menu padrão.
+}
 /** Adaptador WhatsApp/mock: gerencia sessão e reconexão, entregando mensagens aceitas a onMessage. */
 function createTransport(config, onMessage) {
   let socket, timer, closing = false, connected = false, state = 'iniciando', retries = 0;
   let generation = 0;
   const started = Date.now(), incoming = new Map();
+  let receiving = Promise.resolve();
   function incomingAllowed(jid) {
     const now = Date.now(), old = incoming.get(jid);
     if (incoming.size > 10000) for (const [id, entry] of incoming) if (now - entry.at > 60000) incoming.delete(id);
@@ -52,6 +65,8 @@ function createTransport(config, onMessage) {
       }
     });
     socket.ev.on('messages.upsert', ({ type, messages }) => {
+      // Preservo a ordem das etapas do menu enquanto o SDK resolve identidades LID.
+      receiving = receiving.then(async () => {
       if (type !== 'notify' || closing || current !== generation) return;
       for (const msg of messages) {
         const jid = msg.key?.remoteJid || '';
@@ -59,8 +74,13 @@ function createTransport(config, onMessage) {
         const raw = msg.message?.ephemeralMessage?.message || msg.message;
         const message = raw?.conversation || raw?.extendedTextMessage?.text;
         if (!message) continue;
-        try { onMessage({ id: msg.key.id, jid, message }); } catch { console.error('Falha ao registrar atendimento recebido.'); }
+        try {
+          const phoneJid = await senderPhone(socket, msg.key);
+          if (closing || current !== generation) return;
+          onMessage({ id: msg.key.id, jid, phoneJid, message });
+        } catch { console.error('Falha ao registrar atendimento recebido.'); }
       }
+      }).catch(() => { console.error('Falha ao processar entrada WhatsApp.'); });
     });
   }
   function schedule() {
@@ -92,4 +112,4 @@ function createTransport(config, onMessage) {
     finally { clearTimeout(timeout); }
   }, async stop() { closing = true; connected = false; clearTimeout(timer); ++generation; socket?.end(new Error('Serviço encerrado')); } };
 }
-module.exports = { createTransport, baileysExports };
+module.exports = { createTransport, baileysExports, senderPhone };

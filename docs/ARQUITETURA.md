@@ -54,3 +54,7 @@ O painel mantém destinatários e preferências no SQLite. Cada evento é distri
 Os atendimentos possuem responsável, situação, vínculo numérico GLPI, rascunho e histórico. A resposta tem identificador estável para evitar repetição por clique/reenvio da mesma requisição. Revisões impedem sobrescrever alterações concorrentes no cadastro e acompanhamento. O assistente gera texto local para revisão e cópia manual; não existe integração de escrita com o GLPI.
 
 Os modelos de implantação usam endereços ilustrativos. Endereços, certificados e acessos do ambiente CTIC ficam no repositório privado de documentação operacional.
+
+## Autorização do menu administrativo
+
+O transporte resolve o telefone de remetentes LID pelo envelope WhatsApp ou pela associação mantida pelo SDK, sem inferir números a partir do texto da conversa. `responses.isStaff` consulta o cadastro individual ativo de equipe a cada mensagem. Sem associação confirmada, o menu padrão é utilizado. O menu administrativo oferece consulta de protocolos e contagens, orientações GLPI e link do painel; não inclui credenciais nem substitui a autenticação web. Mensagens recebidas são processadas em sequência para preservar o estado da conversa durante a resolução de identidade.
