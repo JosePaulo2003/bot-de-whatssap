@@ -18,7 +18,7 @@ Endpoint `/api/notificacoes`:
 
 eventId obrigatório e estável nas tentativas, até 160 caracteres. Título até 160, mensagem até 2.400. Níveis: informacao, aviso, critico, resolvido. A origem vem do token. Destino é um nome permitido para essa origem, configurado no servidor; se omitido, usa o primeiro permitido. Não aceita telefone livre.
 
-Resposta 202: `{"ok":true,"jobs":[{"id":"...","duplicate":false}]}`. Repetições retornam o mesmo ID com duplicate=true, sem novo envio.
+Resposta 202: `{"ok":true,"jobs":[{"id":"...","duplicate":false}],"semDestinatarios":false}`. Pode conter vários jobs, um por WhatsApp elegível. Repetições retornam o mesmo ID por origem/evento/WhatsApp, com duplicate=true. Sem assinantes elegíveis, retorna `jobs:[]` e `semDestinatarios:true`: o evento foi aceito sem envio e não será recuperado ao cadastrar contatos depois. O publicador deve aceitar esse resultado e múltiplos IDs.
 
 Erros: 400 (campos inválidos), 401 (token), 403 (origem/destino/endpoint), 413 (corpo acima de 64 KB), 415 (tipo de conteúdo), 429 (limite) e 503 (destino não configurado/fila cheia). Repetir falhas temporárias com espera progressiva e o mesmo eventId. Corrigir autenticação/validação antes de repetir erros permanentes.
 
@@ -52,6 +52,20 @@ Incidente repetido é deduplicado; a resolução gera outra mensagem. Não há l
 O token administrativo só é usado no login. Sessões de oito horas, cookie HttpOnly/SameSite=Strict, sem localStorage. Ações exigem CSRF e validam Origin quando presente. Com PUBLIC_URL HTTPS, cookie Secure.
 
 O menu usa o remetente autenticado pelo WhatsApp. Consulta apenas protocolos daquele contato. A equipe responde ao remetente do protocolo, sem escolher telefone livre. Os protocolos locais não abrem chamados GLPI automaticamente. Grupos não recebem respostas ao menu.
+
+APIs autenticadas de gestão:
+
+| Método e caminho | Uso |
+|---|---|
+| `GET /api/admin/recipients` | Contatos e assinaturas |
+| `POST /api/admin/recipients/save` | Cadastro, pausa e preferências; exige revisão ao editar |
+| `GET /api/admin/tickets/PROTOCOLO` | Histórico privado do atendimento |
+| `POST /api/admin/tickets/update` | Responsável, situação e número GLPI; exige revisão |
+| `POST /api/admin/tickets/reply` | Resposta ao remetente; enviar respostaId estável por mensagem |
+| `GET /api/admin/glpi/catalog` | Campos e opções observados no formulário institucional |
+| `POST /api/admin/glpi/draft` | Sugestão local; salvar:true persiste no atendimento com revisão |
+
+Todas as alterações exigem sessão e CSRF. Revisão desatualizada retorna 409. A credencial administrativa existente é compartilhada pela equipe; destinatários não são contas de acesso. O assistente não realiza chamadas externas ao GLPI. A resposta do solicitante usa `responder PROTOCOLO sua mensagem`, validada contra o WhatsApp proprietário do protocolo.
 
 ## Modelo de implantação (validado em 22/12/2026)
 

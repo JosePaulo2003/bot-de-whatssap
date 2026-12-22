@@ -56,7 +56,21 @@ A fila do bot tenta seis vezes e oferece retomada de falhas pelo painel. A outbo
 
 ## Troca de destinatários
 
-Alterar `CTIC_DESTINOS` no arquivo privado do bot e conferir os nomes em `integracoes.json`. Destinatários são definidos pelo administrador, nunca por números livres recebidos nos webhooks. Reiniciar somente `ctic-bot`, conferir online e executar teste controlado. A publicação pública do código não deve incluir telefones reais.
+Usar a aba **Destinatários** do painel. Cadastrar nome, WhatsApp, perfil e destino; para a equipe, selecionar sistemas e níveis de aviso. Salvar aplica imediatamente. O perfil solicitante não recebe avisos internos e o cadastro não cria acesso administrativo ao painel. Telefones reais ficam no SQLite privado.
+
+Pausar um destinatário ou remover uma assinatura cancela os avisos incompatíveis ainda pendentes. Mensagens já em envio ou enviadas não podem ser recolhidas. Respostas diretas a atendimentos são independentes dessas assinaturas. Sem destinatários elegíveis, o evento é aceito sem envio; reativar depois não recupera os eventos descartados.
+
+`CTIC_DESTINOS` é usado somente na primeira migração para preservar o cadastro anterior; editar essa variável depois não substitui os cadastros do painel. As origens e os destinos lógicos permitidos continuam em `integracoes.json`.
+
+## Atendimentos e assistente GLPI
+
+Na aba **Atendimentos**, escolher o protocolo, registrar responsável e situação e enviar respostas pelo WhatsApp. O histórico mostra mensagens e estado da fila. O solicitante responde com `responder PROTOCOLO sua mensagem`; somente o remetente original acessa esse atendimento. Um atendimento encerrado precisa ser reaberto antes de nova resposta. Alterações concorrentes exigem atualizar a tela antes de salvar.
+
+**Preparar chamado GLPI** leva o relato ao assistente. Informar categoria, localização e contexto, gerar o texto, revisar e copiar título e descrição para o GLPI. É possível salvar o rascunho no atendimento e registrar o número do chamado criado. O assistente não envia chamados, anexos ou respostas ao GLPI, nem armazena credenciais desse serviço.
+
+O catálogo reflete os campos e algumas opções observados no formulário institucional em 22/12/2026: título, descrição, categoria e localização obrigatórios; entidade UEA > CESIT; anexos de até 200 MB na tela observada. As regras e permissões vigentes no GLPI prevalecem. As sugestões são locais e determinísticas, sem IA externa. Cada operador revisa o conteúdo e escolhe os valores reais no GLPI.
+
+O painel continua usando a credencial administrativa existente, compartilhada pela equipe autorizada. O campo responsável registra acompanhamento; não identifica uma conta individual autenticada.
 
 ## Backup, atualização e reversão
 

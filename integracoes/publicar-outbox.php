@@ -23,7 +23,9 @@ try {
         $codigo = (int)curl_getinfo($http, CURLINFO_RESPONSE_CODE);
         curl_close($http);
         $dados = is_string($resposta) ? json_decode($resposta, true) : null;
-        if ($codigo === 202 && ($dados['ok'] ?? false) === true && count($dados['jobs'] ?? []) === 1 && is_string($dados['jobs'][0]['id'] ?? null)) {
+        $jobs = $dados['jobs'] ?? null;
+        $validos = is_array($jobs) && array_reduce($jobs, static fn(bool $ok, mixed $job): bool => $ok && is_array($job) && is_string($job['id'] ?? null), true);
+        if ($codigo === 202 && ($dados['ok'] ?? false) === true && $validos && (count($jobs) > 0 || ($dados['semDestinatarios'] ?? false) === true)) {
             $db->prepare("UPDATE ctic_bot_outbox SET estado='publicado',publicado_em=UTC_TIMESTAMP(),ultimo_erro=NULL WHERE id=?")->execute([$evento['id']]);
             $publicados++;
         } else {

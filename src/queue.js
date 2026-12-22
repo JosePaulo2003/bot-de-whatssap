@@ -1,4 +1,5 @@
 'use strict';
+/** Worker sequencial: não sobrepõe envios e só consome a fila quando o transporte está pronto. */
 function createWorker(store, transport, options = {}) {
   let running = false, stopped = false, timer;
   async function tick() {

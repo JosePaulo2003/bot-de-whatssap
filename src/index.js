@@ -8,6 +8,7 @@ const { receive } = require('./responses');
 const { createServer } = require('./panel');
 const { createTransport } = require('./transport');
 const { createWorker } = require('./queue');
+/** Inicializa configuração, trava exclusiva, banco, HTTP e transporte; encerra os recursos em ordem. */
 async function main() {
   process.umask(0o077);
   if (fs.existsSync('.env')) process.loadEnvFile('.env');

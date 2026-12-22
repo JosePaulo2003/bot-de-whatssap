@@ -4,8 +4,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { randomBytes, createHash, timingSafeEqual } = require('node:crypto');
 const { HttpError, text, systemNotification, grafanaNotifications } = require('./notifications');
+const glpi = require('./glpi');
 function equal(a, b) { return timingSafeEqual(createHash('sha256').update(String(a)).digest(), createHash('sha256').update(String(b)).digest()); }
+/** Monta HTTP, sessões e APIs. Webhooks usam token de origem; ações administrativas exigem sessão/CSRF. */
 function createServer(config, store, transport) {
+  const management = store.management; management.initialize(config);
   const sessions = new Map(), limits = new Map();
   function limit(key, maximum, window = 60000) {
     const now = Date.now();
@@ -73,35 +76,44 @@ function createServer(config, store, transport) {
         if ((route === '/webhooks/grafana') !== (client.tipo === 'grafana')) throw new HttpError(403, 'Token não autorizado neste endpoint.');
         limit('client:' + client.id, 60);
         const input = await body(req);
-        const jobs = route === '/webhooks/grafana' ? grafanaNotifications(input, client, config) : systemNotification(input, client, config);
-        const result = store.transaction(() => jobs.map(j => store.enqueue(j.source, j.event, j.jid, j.message)));
+        const routing = { ...config, managedRoutes: management.knownRoutes() };
+        const jobs = route === '/webhooks/grafana' ? grafanaNotifications(input, client, routing) : systemNotification(input, client, routing);
+        const result = store.transaction(() => management.notifications(jobs));
         store.audit('notificacao-aceita', client.id);
-        return json(res, 202, { ok: true, jobs: result });
+        if (!result.length) store.audit('notificacao-sem-destinatarios', client.id);
+        return json(res, 202, { ok: true, jobs: result, semDestinatarios: result.length === 0 });
       }
       if (!route.startsWith('/api/admin/')) throw new HttpError(404, 'Recurso não encontrado.');
       const auth = session(req);
-      if (req.method === 'GET' && route === '/api/admin/state') return json(res, 200, { ...store.snapshot(), runtime: transport.status(), destinations: Object.keys(config.routes), sources: config.clients.map(c => c.id), csrf: auth.csrf });
+      if (req.method === 'GET' && route === '/api/admin/state') return json(res, 200, { ...store.snapshot(), runtime: transport.status(), destinations: management.routes(), sources: management.sources(), csrf: auth.csrf });
+      if (req.method === 'GET' && route === '/api/admin/recipients') return json(res, 200, { destinatarios: management.recipients() });
+      if (req.method === 'GET' && route === '/api/admin/glpi/catalog') return json(res, 200, glpi.catalog(config.supportUrl));
+      const detail = /^\/api\/admin\/tickets\/([A-F0-9]{8})$/.exec(route);
+      if (req.method === 'GET' && detail) return json(res, 200, { atendimento: management.detail(detail[1]) });
       if (req.method !== 'POST') throw new HttpError(405, 'Método não permitido.');
       origin(req);
       if (!equal(req.headers['x-csrf-token'] || '', auth.csrf)) throw new HttpError(403, 'Proteção CSRF: atualize o painel.');
       limit('admin:' + auth.id, 30);
       const input = await body(req);
+      if (route === '/api/admin/recipients/save') return json(res, 200, { ok: true, ...management.saveRecipient(input) });
+      if (route === '/api/admin/tickets/update') { management.updateTicket(input); return json(res, 200, { ok: true }); }
+      if (route === '/api/admin/glpi/draft') {
+        const result = glpi.draft(input);
+        if (input.salvar === true) {
+          const ticket = management.detail(text(input.id, 'Protocolo', 16));
+          if (input.revisao !== ticket.revision) throw new HttpError(409, 'O atendimento mudou. Atualize antes de salvar o rascunho.');
+          store.db.prepare('UPDATE tickets SET glpi_draft=?,updated_at=?,revision=revision+1 WHERE id=?').run(JSON.stringify({ campos: result.campos, resultado: result }), Date.now(), ticket.id);
+          store.audit('rascunho-glpi:' + ticket.id, 'administrador');
+        }
+        return json(res, 200, { ok: true, rascunho: result });
+      }
       if (route === '/api/admin/logout') { sessions.delete(auth.id); return json(res, 200, { ok: true }, { 'Set-Cookie': 'ctic_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0' }); }
       if (route === '/api/admin/retry') {
         if (!store.retry(text(input.id, 'ID', 80))) throw new HttpError(409, 'Somente envios com falha podem ser retomados.');
         store.audit('reenvio', 'administrador'); return json(res, 200, { ok: true });
       }
       if (route === '/api/admin/tickets/reply') {
-        const id = text(input.id, 'Protocolo', 16), message = text(input.mensagem, 'Resposta', 2400);
-        const ticket = store.db.prepare('SELECT * FROM tickets WHERE id=?').get(id);
-        if (!ticket) throw new HttpError(404, 'Atendimento não encontrado.');
-        if (ticket.status !== 'aberto') throw new HttpError(409, 'Atendimento já respondido ou na fila.');
-        const job = store.transaction(() => {
-          const result = store.enqueue('equipe', `ticket:${id}:resposta`, ticket.jid, `*CTIC-BOT | Atendimento ${id}*\n\n${message}`);
-          store.db.prepare("UPDATE tickets SET status='resposta na fila',reply=?,reply_job=? WHERE id=?").run(message, result.id, id);
-          return result;
-        });
-        store.audit('resposta-atendimento', 'administrador'); return json(res, 202, { ok: true, job });
+        return json(res, 202, { ok: true, job: management.reply(input) });
       }
       throw new HttpError(404, 'Recurso não encontrado.');
     } catch (error) {

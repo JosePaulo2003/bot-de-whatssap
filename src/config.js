@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+/** Carrega e valida a configuração privada antes de abrir conexões ou iniciar o servidor. */
 function loadConfig(env = process.env) {
   const root = path.resolve(env.CTIC_DATA_DIR || path.join(__dirname, '..', 'data'));
   const clients = JSON.parse(fs.readFileSync(env.CTIC_CLIENTS_FILE || path.join(root, 'integracoes.json'), 'utf8'));

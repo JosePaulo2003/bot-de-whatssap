@@ -4,7 +4,7 @@ Registro de 22/12/2026. Foram separados testes automatizados, verificações nos
 
 | Verificação | Resultado e limite |
 |---|---|
-| Oito testes Node.js | Passaram em Windows e Linux: menu/privacidade, persistência e reinício, retentativas, deduplicação Grafana, geração de credenciais, HTTP/autorização/CSRF e adaptador da biblioteca |
+| Treze testes Node.js | Passaram em Windows e Linux: os oito testes originais mais destinatários/assinaturas, distribuição transacional, histórico/respostas, rascunho GLPI e migração do banco anterior |
 | Sintaxe | JavaScript, cliente/publicador PHP e instaladores Bash conferidos |
 | Dependências offline | Pacotes conferidos com a integridade do lockfile; importação real do SDK em Linux x64 |
 | WhatsApp | Vínculo realizado pelo operador; transporte online e testes controlados aceitos para envio |
@@ -18,3 +18,9 @@ Registro de 22/12/2026. Foram separados testes automatizados, verificações nos
 Os envios não comprovam leitura no celular. O estado operacional pode mudar após esta conferência; consultar painel e serviços. Não foram publicadas portas na internet nem modificadas regras do pfSense nesta implantação.
 
 O pacote offline contém código, dependências e manifestos. Credenciais, destinos reais, sessão WhatsApp, bancos, chaves privadas, logs e backups foram excluídos da publicação do repositório.
+
+## Atualização do painel de equipe
+
+Na implantação de 22/12/2026, o banco anterior foi migrado preservando IDs e estados de 31 envios, um atendimento e o destinatário configurado. O histórico anterior foi recuperado. Os três publicadores PHP foram atualizados para aceitar distribuição a vários contatos ou nenhum contato elegível. Verificação HTTPS autenticada confirmou as novas APIs, quatro campos obrigatórios no catálogo e WhatsApp online. Os testes dessa atualização não enviaram novas mensagens reais nem abriram chamados GLPI.
+
+Backups de código, configuração e dados foram mantidos somente nas VMs. Uma reversão para o código anterior exige banco compatível, preservando primeiro os dados produzidos após a atualização. Não restaurar uma fila antiga sem conciliar envios, pois isso pode repetir notificações.

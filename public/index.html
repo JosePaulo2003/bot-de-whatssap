@@ -1,8 +1,47 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CTIC-BOT · Assistência</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
-<body><header><a class="brand" href="/"><img class="mark" src="/mascote.png" alt="Mascote CTIC-BOT" width="53" height="53"><span>CTIC-BOT<small>Assistência · CESIT / UEA</small></span></a><button id="logout" hidden>Sair</button></header>
-<main><section id="login" class="login"><div class="eyebrow">CENTRAL DE ASSISTÊNCIA</div><h1>Uma equipe.<br>Todos os sistemas.</h1><p>Atendimentos e notificações do CTIC, reunidos em um só lugar.</p><form id="login-form"><label for="token">Token administrativo</label><input id="token" type="password" autocomplete="off" required minlength="40" placeholder="Informe sua credencial de acesso"><button class="primary" type="submit">Entrar no painel <span>→</span></button></form><small>Acesso restrito à equipe autorizada.</small></section>
-<section id="dashboard" hidden><div class="heading"><div><div class="eyebrow">OPERAÇÃO CTIC</div><h1>Central de atendimento</h1></div><span id="connection" class="badge">Conectando</span></div><p id="simulation" class="notice" hidden>Modo de simulação: nenhuma mensagem é enviada ao WhatsApp.</p>
-<div id="metrics" class="metrics"></div><section class="card"><div class="section-heading"><h2>Atendimentos</h2><span>Mensagens recebidas pelo menu</span></div><div id="tickets"></div></section>
-<section class="card"><div class="section-heading"><h2>Notificações recentes</h2><span id="updated"></span></div><div class="table-wrap"><table><thead><tr><th>Origem</th><th>Estado</th><th>Tentativas</th><th>Recebida em</th><th>Ação</th></tr></thead><tbody id="jobs"></tbody></table></div></section>
-<footer>CTIC-BOT · Suporte institucional. Não registre senhas nos atendimentos.</footer></section><p id="feedback" role="status" aria-live="polite"></p></main></body></html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CTIC-BOT · Central da equipe</title><link rel="icon" href="/mascote.png" type="image/png"><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body>
+<header><a class="brand" href="/"><img class="mark" src="/mascote.png" alt="Mascote CTIC-BOT" width="53" height="53"><span>CTIC-BOT<small>Assistência · CESIT / UEA</small></span></a><button id="logout" hidden>Sair</button></header>
+<main>
+<section id="login" class="login"><div class="eyebrow">CENTRAL DA EQUIPE</div><h1>Atendimento e avisos.<br>Em um só lugar.</h1><p>Acompanhe solicitações, responda pelo WhatsApp e organize o que cada pessoa recebe.</p><form id="login-form"><label for="token">Token administrativo</label><input id="token" type="password" autocomplete="off" required minlength="40" placeholder="Informe sua credencial de acesso"><button class="primary" type="submit">Entrar no painel <span>→</span></button></form><small>Acesso restrito à equipe autorizada.</small></section>
+<section id="dashboard" hidden>
+<div class="heading"><div><div class="eyebrow">OPERAÇÃO CTIC</div><h1>Central da equipe</h1></div><span id="connection" class="badge">Conectando</span></div>
+<p id="simulation" class="notice" hidden>Modo de simulação: nenhuma mensagem é enviada ao WhatsApp.</p>
+<nav class="tabs" aria-label="Áreas do painel"><button type="button" data-tab="overview" class="selected" aria-pressed="true">Visão geral</button><button type="button" data-tab="tickets" aria-pressed="false">Atendimentos</button><button type="button" data-tab="recipients" aria-pressed="false">Destinatários</button><button type="button" data-tab="glpi" aria-pressed="false">Assistente GLPI</button></nav>
+<section id="view-overview"><div id="metrics" class="metrics"></div><section class="card"><div class="section-heading"><h2>Notificações recentes</h2><span id="updated"></span></div><div class="table-wrap"><table><thead><tr><th>Origem</th><th>Estado</th><th>Tentativas</th><th>Recebida em</th><th>Ação</th></tr></thead><tbody id="jobs"></tbody></table></div></section></section>
+<section id="view-tickets" hidden>
+<div class="section-heading"><div><h2>Atendimentos recebidos</h2><p>Converse pelo WhatsApp e acompanhe o histórico de cada protocolo.</p></div><label class="compact">Situação<select id="ticket-filter"><option value="">Todas</option><option value="ativos">Em aberto</option><option value="encerrado">Encerrados</option></select></label></div>
+<div class="workspace"><section class="card"><div id="tickets"></div></section><section id="ticket-detail" class="card"><p>Selecione um atendimento para responder.</p></section></div>
+</section>
+<section id="view-recipients" hidden>
+<div class="section-heading"><div><h2>Quem recebe cada aviso</h2><p>Cadastre a equipe e escolha as origens e os níveis de notificação.</p></div><button id="recipient-new" class="primary">Novo destinatário</button></div>
+<div class="workspace"><section class="card"><div id="recipients"></div></section><section class="card"><h3 id="recipient-heading">Novo destinatário</h3>
+<form id="recipient-form"><input id="recipient-id" type="hidden"><input id="recipient-revision" type="hidden"><label for="recipient-name">Nome</label><input id="recipient-name" required maxlength="100" autocomplete="off"><label for="recipient-phone">WhatsApp</label><input id="recipient-phone" required maxlength="80" placeholder="+55 DDD número" autocomplete="off"><small>Use DDI e DDD. Para grupos, informe o identificador terminado em @g.us.</small>
+<div class="form-grid"><div><label for="recipient-role">Perfil do contato</label><select id="recipient-role"><option value="equipe">Equipe interna</option><option value="solicitante">Solicitante</option></select></div><div><label for="recipient-route">Grupo de avisos</label><select id="recipient-route"></select></div></div>
+<label class="check"><input id="recipient-active" type="checkbox" checked> Recebimento ativo</label>
+<p class="help">Solicitantes usam o atendimento e não recebem avisos internos. O cadastro de um contato não concede acesso ao painel.</p>
+<fieldset id="recipient-preferences"><legend>Origens e níveis</legend><div id="subscription-options"></div></fieldset>
+<p class="help">As escolhas valem para novos eventos e avisos ainda na fila. Mensagens já em envio ou enviadas não podem ser recolhidas.</p><button class="primary" type="submit">Salvar destinatário</button><button id="recipient-reset" type="button">Limpar formulário</button></form>
+</section></div>
+</section>
+<section id="view-glpi" hidden>
+<div class="section-heading"><div><h2>Preparar chamado no GLPI</h2><p>Monte um rascunho com base nos campos do formulário da UEA.</p></div><a id="glpi-open" class="button-link" target="_blank" rel="noopener noreferrer">Abrir GLPI ↗</a></div>
+<p class="notice">O assistente prepara o texto para revisão e cópia. O envio do chamado é feito pela equipe no GLPI.</p>
+<div class="workspace"><section class="card"><form id="glpi-form">
+<label for="glpi-ticket">Atendimento de origem</label><select id="glpi-ticket"><option value="">Rascunho independente</option></select>
+<label for="glpi-assunto">Título / assunto</label><input id="glpi-assunto" maxlength="150" placeholder="Ex.: Impressora da secretaria não imprime">
+<div class="form-grid"><div><label for="glpi-tipo">Tipo</label><select id="glpi-tipo"><option value="">Sugerir pelo relato</option><option>Incidente</option><option>Requisição</option></select></div><div><label for="glpi-entidade">Entidade</label><input id="glpi-entidade" maxlength="500" value="UEA > CESIT"></div></div>
+<label for="glpi-categoria">Categoria</label><select id="glpi-categoria"><option value="">Sugerir pelo relato</option></select><p id="glpi-category-help" class="help"></p>
+<label for="glpi-localizacao">Localização *</label><input id="glpi-localizacao" list="glpi-locations" maxlength="500" placeholder="Escolha ou informe o local exato no GLPI"><datalist id="glpi-locations"></datalist>
+<label for="glpi-requerente">Requerente</label><input id="glpi-requerente" maxlength="500" placeholder="Conferir o solicitante real no GLPI">
+<label for="glpi-detalhes">Descrição da solicitação *</label><textarea id="glpi-detalhes" maxlength="2400" rows="5" placeholder="O que aconteceu ou o que precisa ser realizado?"></textarea>
+<label for="glpi-equipamento">Equipamento / sistema / patrimônio</label><input id="glpi-equipamento" maxlength="500">
+<div class="form-grid"><div><label for="glpi-inicio">Desde quando / frequência</label><input id="glpi-inicio" maxlength="500"></div><div><label for="glpi-impacto">Impacto observado</label><input id="glpi-impacto" maxlength="500"></div></div>
+<label for="glpi-testes">Testes realizados e resultados</label><textarea id="glpi-testes" maxlength="500" rows="2"></textarea><label for="glpi-esperado">Resultado esperado</label><input id="glpi-esperado" maxlength="500"><label for="glpi-evidencias">Evidências / anexos que serão incluídos</label><input id="glpi-evidencias" maxlength="500" placeholder="Ex.: captura de tela da mensagem de erro">
+<details><summary>Dados para liberação de portas</summary><div class="form-grid"><div><label for="glpi-portas">Portas</label><input id="glpi-portas" maxlength="500"></div><div><label for="glpi-protocolo">Protocolos</label><input id="glpi-protocolo" maxlength="500" placeholder="TCP / UDP"></div><div><label for="glpi-origem">Origem</label><input id="glpi-origem" maxlength="500"></div><div><label for="glpi-destino">Destino</label><input id="glpi-destino" maxlength="500"></div></div><label for="glpi-justificativa">Justificativa</label><textarea id="glpi-justificativa" maxlength="500" rows="2"></textarea></details>
+<div class="actions"><button class="primary" type="submit">Gerar sugestão</button><button id="glpi-save" type="button">Salvar no atendimento</button></div>
+</form></section><section class="card"><h3>Rascunho para revisar</h3><p id="glpi-summary" class="help">O formulário observado exige título, descrição, categoria e localização. Os anexos aceitam até 200 MB por arquivo.</p><ul id="glpi-missing" class="checklist"></ul><label for="glpi-title-output">Título sugerido</label><input id="glpi-title-output" readonly><button id="glpi-copy-title" type="button">Copiar título</button><label for="glpi-output">Descrição sugerida</label><textarea id="glpi-output" rows="14" readonly></textarea><button id="glpi-copy" type="button">Copiar descrição</button><p id="glpi-guidance" class="help">Confirme requerente, entidade, atribuição e classificação antes de adicionar o chamado.</p></section></div>
+</section>
+<footer>CTIC-BOT · Atendimento institucional · CESIT/UEA</footer>
+</section><p id="feedback" role="status" aria-live="polite"></p>
+</main></body></html>

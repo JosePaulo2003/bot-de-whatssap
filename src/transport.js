@@ -8,6 +8,7 @@ function baileysExports(imported) {
   if (typeof makeWASocket !== 'function' || typeof lib.useMultiFileAuthState !== 'function') throw new Error('Exportações Baileys incompatíveis.');
   return { lib, makeWASocket };
 }
+/** Adaptador WhatsApp/mock: gerencia sessão e reconexão, entregando mensagens aceitas a onMessage. */
 function createTransport(config, onMessage) {
   let socket, timer, closing = false, connected = false, state = 'iniciando', retries = 0;
   let generation = 0;

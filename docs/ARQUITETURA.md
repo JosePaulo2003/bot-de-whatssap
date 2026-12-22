@@ -26,6 +26,8 @@ flowchart LR
 | `src/queue.js` | Publicação sequencial e novas tentativas |
 | `src/transport.js` | Integração com a biblioteca WhatsApp e reconexão |
 | `src/responses.js` | Menu e atendimento privado por remetente |
+| `src/management.js` | Destinatários, assinaturas, migração e histórico de atendimentos |
+| `src/glpi.js` | Catálogo observado e sugestões locais de preenchimento GLPI |
 | `public/` | Interface responsiva e mascote |
 | `integracoes/publicar-outbox.php` | Publicação das filas MySQL dos sistemas |
 | `integracoes/mysql/` | Esquema da outbox e gatilhos, sem credenciais |
@@ -46,5 +48,9 @@ O Grafana publica diretamente no webhook, sem passar pela outbox MySQL. A polít
 O envio é do tipo pelo menos uma vez: uma queda entre a aceitação pelo WhatsApp e a confirmação local pode produzir duplicação. O estado `sent` indica aceitação pelo transporte, não leitura no aparelho. A outbox usa `publicado` para indicar aceitação HTTP pelo bot, não entrega no WhatsApp.
 
 O protocolo local de atendimento não é um chamado GLPI. A opção de abertura de chamado encaminha o usuário ao serviço de chamados. Não há consulta automática a dados pessoais de outros sistemas nem resposta por IA generativa.
+
+O painel mantém destinatários e preferências no SQLite. Cada evento é distribuído somente para a equipe ativa que assinou aquela origem, nível e destino. A deduplicação utiliza origem, evento e WhatsApp; o publicador aceita múltiplos IDs ou aceitação sem destinatário elegível. Essa última situação não gera uma fila para envio futuro.
+
+Os atendimentos possuem responsável, situação, vínculo numérico GLPI, rascunho e histórico. A resposta tem identificador estável para evitar repetição por clique/reenvio da mesma requisição. Revisões impedem sobrescrever alterações concorrentes no cadastro e acompanhamento. O assistente gera texto local para revisão e cópia manual; não existe integração de escrita com o GLPI.
 
 Os modelos de implantação usam endereços ilustrativos. Endereços, certificados e acessos do ambiente CTIC ficam no repositório privado de documentação operacional.

@@ -5,7 +5,8 @@ Assistência institucional e notificações WhatsApp para CTIC/CESIT/UEA. Base a
 ## Funcionalidades
 
 - Menu privado: abrir chamado, acessar sistemas, consultar os próprios atendimentos e deixar mensagem para a equipe.
-- Painel autenticado para acompanhar conexão, fila, falhas e responder atendimentos.
+- Painel autenticado com destinatários e assinaturas por sistema/nível, acompanhamento de responsáveis, histórico e respostas aos atendimentos.
+- Assistente GLPI com sugestão de categoria, título e descrição, checklist e rascunho salvo para revisão e cópia manual.
 - Tokens exclusivos por origem: Grafana, Transportes, SGRP e SAS; origem adicional opcional.
 - Destinos autorizados no servidor; integrações não escolhem telefones arbitrários.
 - Fila SQLite persistente, deduplicação, espera progressiva e até seis tentativas.
@@ -19,7 +20,7 @@ A opção 1 fornece o link do GLPI. A opção 4 registra atendimento **local do 
 
 ## Validação e limite desta entrega
 
-Oito testes automatizados passaram em transporte simulado: autenticação e CSRF, isolamento de integrações e contatos, deduplicação, falhas/reenvios, processo completo, trava de instância e recuperação após reinício. Sintaxe JavaScript, cliente PHP e instalador Bash verificadas.
+Treze testes automatizados passaram em Windows e Linux: autenticação e CSRF, isolamento de integrações e contatos, assinaturas, distribuição transacional, deduplicação, falhas/reenvios, histórico e respostas, sugestões GLPI, migração e recuperação após reinício. Sintaxe JavaScript, cliente PHP e instalador Bash verificadas.
 
 Em 22/12/2026, a instalação offline foi validada na VM Linux e uma conta foi vinculada pelo operador. Dois eventos controlados, um de sistema e outro no formato do Grafana, foram aceitos pelo transporte real e registrados como enviados. Isso não comprova leitura no celular nem ativação das integrações nos sistemas de origem. Dados de destinatários e credenciais ficam somente no servidor.
 
@@ -93,7 +94,7 @@ Sem instalar dependências do transporte, os testes do núcleo podem rodar com `
 - `/healthz` verifica HTTP; não comprova conexão WhatsApp. Consultar estado do transporte no painel.
 - 202 significa gravação na fila, não entrega. “Enviada” significa aceita pelo transporte, não leitura ou entrega confirmada no aparelho.
 - Limite de 5.000 pendências. Uma mensagem por vez, intervalo de 1,5 segundo. Após seis falhas, retomada pelo painel.
-- eventId deduplica por origem durante a retenção de 30 dias. Não reutilizar para fatos diferentes. Grafana deduplica fingerprint/início/estado; não gera lembretes periódicos do mesmo incidente, mas envia a resolução.
+- eventId deduplica por origem e WhatsApp durante a retenção de 30 dias. Não reutilizar para fatos diferentes. Grafana deduplica fingerprint/início/estado; não gera lembretes periódicos do mesmo incidente, mas envia a resolução.
 - Após queda ou tempo excedido entre envio e confirmação local pode haver duplicação. Não há garantia de entrega exatamente uma vez.
 - Atendimentos, auditoria, deduplicação e histórico terminal da fila expiram em 30 dias. Pendências de envio não são apagadas por essa limpeza. O painel lista os 50 registros mais recentes.
 - Credenciais de vinculação: `/var/lib/ctic-bot/auth`. Fila: `/var/lib/ctic-bot/ctic.sqlite`. Uma instância por diretório. Não importar sessões do bot pessoal.
@@ -107,11 +108,12 @@ O pacote `CTIC-BOT-offline-linux-x64.tar.gz` inclui as dependências para Linux 
 
 O instalador não usa npm nem altera DNS, firewall ou pfSense. Ele preserva os dados e as credenciais, cria backup da instalação anterior e deixa o serviço parado para configuração dos destinatários e vínculo do WhatsApp. A relação de dependências e suas origens está em `DEPENDENCIAS.json`. Os tarballs do espelho HTTPS Yarn foram conferidos com a integridade do lockfile.
 
-O pacote foi validado na VM Linux com os oito testes automatizados e com a importação real do SDK. Uma nova instalação requer vínculo pelo operador antes de enviar mensagens.
+O pacote foi validado na VM Linux com os treze testes automatizados e com a importação real do SDK. Uma nova instalação requer vínculo pelo operador antes de enviar mensagens.
 
 
 ## Documentação técnica
 
+- [Guia do código e contratos dos módulos](docs/CODIGO.md).
 - [Arquitetura e fluxos](docs/ARQUITETURA.md).
 - [APIs e integrações](docs/INTEGRACOES.md).
 - [Operação, backup e reversão](docs/OPERACAO.md).
