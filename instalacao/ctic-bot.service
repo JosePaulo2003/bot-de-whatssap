@@ -1,0 +1,37 @@
+[Unit]
+Description=CTIC-BOT - Assistencia e notificacoes WhatsApp
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=ctic-bot
+Group=ctic-bot
+WorkingDirectory=/opt/ctic-bot
+Environment=NODE_ENV=production
+EnvironmentFile=/etc/ctic-bot/ctic-bot.env
+ExecStart=/usr/bin/node /opt/ctic-bot/src/index.js
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=45
+StateDirectory=ctic-bot
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/var/lib/ctic-bot
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=ctic-bot
+
+[Install]
+WantedBy=multi-user.target

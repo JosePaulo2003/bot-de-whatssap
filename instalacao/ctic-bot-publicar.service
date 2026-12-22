@@ -1,0 +1,15 @@
+[Unit]
+Description=Publicador da fila transacional para CTIC-BOT
+After=ctic-bot-canal.service
+Wants=ctic-bot-canal.service
+[Service]
+Type=oneshot
+User=ctic-notificacoes
+Group=ctic-notificacoes
+ExecStart=/usr/bin/php /opt/ctic-notificacoes/publicar-outbox.php /etc/ctic-notificacoes/outbox.json
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077
+TimeoutStartSec=180

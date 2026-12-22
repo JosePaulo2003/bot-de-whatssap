@@ -1,16 +1,21 @@
 {
-  "name": "bot-de-whatssap-main",
-  "version": "1.0.0",
-  "description": "Bot pessoal de WhatsApp com menu, piadas, figurinhas, respostas prontas e modo romantico gotico.",
+  "name": "ctic-bot",
+  "version": "2.0.0",
+  "description": "CTIC-BOT: assistencia institucional e notificacoes autenticadas de sistemas e Grafana.",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
-    "check": "node --check src/index.js && node --check src/panel.js && node --check src/store.js && node --check src/responses.js && node --check src/stickers.js && node --check src/config.js"
+    "check": "node scripts/verificar.js",
+    "test": "node --test testes/*.test.js",
+    "configure": "node scripts/configurar.js"
   },
   "dependencies": {
-    "@whiskeysockets/baileys": "^6.7.18",
+    "@whiskeysockets/baileys": "7.3.0",
     "pino": "^9.5.0",
-    "qrcode-terminal": "^0.12.0",
-    "sharp": "^0.33.5"
+    "qrcode-terminal": "^0.12.0"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=24 <25"
   }
 }

@@ -10,3 +10,22 @@ yarn-error.log*
 
 .env
 .env.*
+!.env.example
+configuracao.local/
+*.sqlite
+*.sqlite-*
+*.db
+*.tar.gz
+*.zip
+*.tgz
+*.7z
+*.pem
+*.key
+*.pfx
+*.p12
+*.cer
+*.local.*
+__pycache__/
+*.pyc
+backups/
+entregas/

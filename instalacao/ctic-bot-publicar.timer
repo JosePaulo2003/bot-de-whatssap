@@ -1,0 +1,9 @@
+[Unit]
+Description=Publicar eventos CTIC-BOT a cada 30 segundos
+[Timer]
+OnBootSec=30
+OnUnitInactiveSec=30
+AccuracySec=2
+Unit=ctic-bot-publicar.service
+[Install]
+WantedBy=timers.target

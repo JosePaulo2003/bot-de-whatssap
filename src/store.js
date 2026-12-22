@@ -1,370 +1,61 @@
-const fs = require('fs');
-const path = require('path');
-
-const DATA_DIR = path.join(__dirname, '..', 'data');
-const DATA_FILE = path.join(DATA_DIR, 'state.json');
-
-function emptyState() {
-  return {
-    contacts: {},
-    blocked: {},
-    special: {
-      girlfriendJids: {}
-    },
-    processedMessages: {},
-    awaitingNotes: {},
-    pendingReplies: [],
-    stats: {
-      startedAt: null,
-      connected: false,
-      connectionStatus: 'offline',
-      lastEventAt: null
-    }
-  };
-}
-
-let state = emptyState();
-
-function ensureDataDir() {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-}
-
-function load() {
-  ensureDataDir();
-  if (!fs.existsSync(DATA_FILE)) {
-    save();
-    return;
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
+const { randomUUID } = require('node:crypto');
+class Store {
+  constructor(root) {
+    fs.mkdirSync(root, { recursive: true, mode: 0o700 });
+    this.db = new DatabaseSync(path.join(root, 'ctic.sqlite'));
+    this.db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;
+      CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, source TEXT NOT NULL, event TEXT NOT NULL,
+        jid TEXT NOT NULL, message TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0,
+        next_at INTEGER NOT NULL, created_at INTEGER NOT NULL, sent_at INTEGER, error TEXT, UNIQUE(source,event));
+      CREATE INDEX IF NOT EXISTS jobs_due ON jobs(status,next_at);
+      CREATE TABLE IF NOT EXISTS incoming(id TEXT PRIMARY KEY, created_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS conversations(jid TEXT PRIMARY KEY, awaiting INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS tickets(id TEXT PRIMARY KEY, jid TEXT NOT NULL, message TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'aberto', reply TEXT, reply_job TEXT, created_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, action TEXT NOT NULL, actor TEXT NOT NULL, created_at INTEGER NOT NULL);`);
+    // Uma queda após o envio pode exigir reentrega. Não prometo entrega exatamente uma vez.
+    this.db.exec("UPDATE jobs SET status='pending' WHERE status='sending'");
   }
-
-  try {
-    const raw = fs.readFileSync(DATA_FILE, 'utf8');
-    state = raw ? { ...emptyState(), ...JSON.parse(raw) } : emptyState();
-    state.contacts = state.contacts || {};
-    state.blocked = state.blocked || {};
-    state.special = {
-      girlfriendJids: {},
-      ...(state.special || {})
-    };
-    state.special.girlfriendJids = state.special.girlfriendJids || {};
-    state.processedMessages = state.processedMessages || {};
-    state.awaitingNotes = state.awaitingNotes || {};
-    state.pendingReplies = state.pendingReplies || [];
-    state.stats = { ...emptyState().stats, ...(state.stats || {}) };
-  } catch (error) {
-    console.error('Erro ao carregar data/state.json:', error.message);
-    state = emptyState();
+  transaction(fn) { this.db.exec('BEGIN IMMEDIATE'); try { const r = fn(); this.db.exec('COMMIT'); return r; } catch (e) { this.db.exec('ROLLBACK'); throw e; } }
+  enqueue(source, event, jid, message) {
+    const existing = this.db.prepare('SELECT id FROM jobs WHERE source=? AND event=?').get(source, event);
+    if (existing) return { id: existing.id, duplicate: true };
+    if (this.db.prepare("SELECT count(*) AS n FROM jobs WHERE status IN ('pending','sending')").get().n >= 5000) throw Object.assign(new Error('Fila cheia. Tente novamente mais tarde.'), { status: 503 });
+    const now = Date.now(), id = randomUUID();
+    const r = this.db.prepare('INSERT OR IGNORE INTO jobs(id,source,event,jid,message,next_at,created_at) VALUES(?,?,?,?,?,?,?)').run(id, source, event, jid, message, now, now);
+    return { id: this.db.prepare('SELECT id FROM jobs WHERE source=? AND event=?').get(source, event).id, duplicate: r.changes === 0 };
   }
-}
-
-function save() {
-  ensureDataDir();
-  fs.writeFileSync(DATA_FILE, JSON.stringify(state, null, 2), 'utf8');
-}
-
-function touchStats(partial) {
-  state.stats = {
-    ...state.stats,
-    ...partial,
-    lastEventAt: new Date().toISOString()
-  };
-  save();
-}
-
-function pruneProcessedMessages(limit = 800) {
-  const entries = Object.entries(state.processedMessages || {});
-  if (entries.length <= limit) return;
-
-  entries
-    .sort((a, b) => new Date(b[1]) - new Date(a[1]))
-    .slice(limit)
-    .forEach(([id]) => {
-      delete state.processedMessages[id];
+  next() {
+    return this.transaction(() => {
+      const row = this.db.prepare("SELECT * FROM jobs WHERE status='pending' AND next_at<=? ORDER BY created_at LIMIT 1").get(Date.now());
+      if (row) this.db.prepare("UPDATE jobs SET status='sending' WHERE id=?").run(row.id);
+      return row;
     });
-}
-
-function hasProcessedMessage(id) {
-  return !!(id && state.processedMessages && state.processedMessages[id]);
-}
-
-function markProcessedMessage(id, limit) {
-  if (!id) return;
-  state.processedMessages[id] = new Date().toISOString();
-  pruneProcessedMessages(limit);
-  save();
-}
-
-function getContact(jid, name) {
-  if (!state.contacts[jid]) {
-    state.contacts[jid] = {
-      jid,
-      name: name || '',
-      firstSeenAt: new Date().toISOString(),
-      lastSeenAt: null,
-      profile: {
-        pictureUrl: '',
-        pictureUpdatedAt: null,
-        phoneHint: jid.split('@')[0] || ''
-      },
-      counters: {
-        messages: 0,
-        menus: 0,
-        respostas: 0,
-        stickers: 0,
-        piadas: 0,
-        motivacionais: 0,
-        romanticas: 0,
-        manualReplies: 0
-      },
-      lastMessages: []
-    };
   }
-
-  if (name && state.contacts[jid].name !== name) {
-    state.contacts[jid].name = name;
+  sent(id) { this.transaction(() => { this.db.prepare("UPDATE jobs SET status='sent',sent_at=?,error=NULL WHERE id=?").run(Date.now(), id); this.db.prepare("UPDATE tickets SET status='respondido' WHERE reply_job=?").run(id); }); }
+  failed(job) {
+    const n = job.attempts + 1;
+    this.db.prepare('UPDATE jobs SET attempts=?,status=?,next_at=?,error=? WHERE id=?').run(n, n >= 6 ? 'failed' : 'pending', Date.now() + Math.min(300000, 5000 * 2 ** n), 'Falha no envio; verificar conexão e destino.', job.id);
   }
-
-  state.contacts[jid].profile = {
-    pictureUrl: '',
-    pictureUpdatedAt: null,
-    phoneHint: jid.split('@')[0] || '',
-    ...(state.contacts[jid].profile || {})
-  };
-
-  return state.contacts[jid];
-}
-
-function recordIncoming({ jid, name, text }) {
-  const contact = getContact(jid, name);
-  contact.lastSeenAt = new Date().toISOString();
-  contact.counters.messages += 1;
-  contact.lastMessages.push({
-    text: text || '',
-    at: new Date().toISOString()
-  });
-
-  while (contact.lastMessages.length > 10) {
-    contact.lastMessages.shift();
+  retry(id) { return this.db.prepare("UPDATE jobs SET status='pending',attempts=0,next_at=?,error=NULL WHERE id=? AND status='failed'").run(Date.now(), id).changes > 0; }
+  audit(action, actor) { this.db.prepare('INSERT INTO audit(action,actor,created_at) VALUES(?,?,?)').run(action, actor, Date.now()); }
+  snapshot() {
+    return { counts: this.db.prepare('SELECT status,count(*) AS total FROM jobs GROUP BY status').all(),
+      jobs: this.db.prepare('SELECT id,source,status,attempts,created_at,sent_at,error FROM jobs ORDER BY created_at DESC LIMIT 50').all(),
+      tickets: this.db.prepare('SELECT * FROM tickets ORDER BY created_at DESC LIMIT 50').all() };
   }
-
-  save();
-  return contact;
-}
-
-function incrementCounter(jid, counter) {
-  const contact = getContact(jid);
-  if (!contact.counters[counter]) {
-    contact.counters[counter] = 0;
+  prune(days) {
+    const cutoff = Date.now() - days * 86400000;
+    this.transaction(() => {
+      this.db.prepare("DELETE FROM jobs WHERE status IN ('sent','failed') AND created_at<?").run(cutoff);
+      for (const table of ['incoming', 'tickets', 'audit']) this.db.prepare(`DELETE FROM ${table} WHERE created_at<?`).run(cutoff);
+      this.db.prepare('DELETE FROM conversations WHERE updated_at<?').run(cutoff);
+    });
   }
-  contact.counters[counter] += 1;
-  save();
+  close() { this.db.close(); }
 }
-
-function setAwaitingNote(jid, data) {
-  state.awaitingNotes[jid] = {
-    jid,
-    chatJid: data.chatJid || jid,
-    name: data.name || '',
-    requestedAt: new Date().toISOString()
-  };
-  save();
-}
-
-function getAwaitingNote(jid) {
-  return state.awaitingNotes[jid] || null;
-}
-
-function clearAwaitingNote(jid) {
-  delete state.awaitingNotes[jid];
-  save();
-}
-
-function addPendingReply({ jid, chatJid, name, text }) {
-  const now = new Date().toISOString();
-  const openItems = state.pendingReplies.filter((item) => item.status !== 'done');
-  const item = {
-    id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
-    priority: openItems.length + 1,
-    jid,
-    chatJid: chatJid || jid,
-    name: name || '',
-    text: text || '',
-    status: 'open',
-    createdAt: now,
-    resolvedAt: null
-  };
-
-  state.pendingReplies.push(item);
-  save();
-  return item;
-}
-
-function resolvePendingReply(id) {
-  const item = state.pendingReplies.find((entry) => entry.id === id);
-  if (item) {
-    item.status = 'done';
-    item.resolvedAt = new Date().toISOString();
-    save();
-  }
-}
-
-function setContactProfile(jid, profile) {
-  const contact = getContact(jid);
-  contact.profile = {
-    ...(contact.profile || {}),
-    ...profile,
-    phoneHint: profile.phoneHint || contact.profile?.phoneHint || jid.split('@')[0] || ''
-  };
-  save();
-}
-
-function isBlocked(jid) {
-  return !!state.blocked[jid];
-}
-
-function setBlocked(jid, blocked) {
-  if (blocked) {
-    state.blocked[jid] = true;
-  } else {
-    delete state.blocked[jid];
-  }
-  save();
-}
-
-function isGirlfriend(jid) {
-  return !!state.special.girlfriendJids[jid];
-}
-
-function setGirlfriend(jid, enabled) {
-  if (enabled) {
-    state.special.girlfriendJids[jid] = true;
-  } else {
-    delete state.special.girlfriendJids[jid];
-  }
-  save();
-}
-
-function clearContact(jid, mode) {
-  const contact = state.contacts[jid];
-
-  if (mode === 'all') {
-    delete state.contacts[jid];
-    delete state.blocked[jid];
-    delete state.special.girlfriendJids[jid];
-    delete state.awaitingNotes[jid];
-    state.pendingReplies = state.pendingReplies.filter((item) => item.jid !== jid);
-  } else if (mode === 'history' && contact) {
-    contact.lastMessages = [];
-  } else if (mode === 'counters' && contact) {
-    contact.counters = {
-      messages: 0,
-      menus: 0,
-      respostas: 0,
-      stickers: 0,
-      piadas: 0,
-      motivacionais: 0,
-      romanticas: 0,
-      manualReplies: 0
-    };
-  } else if (mode === 'pending') {
-    state.pendingReplies = state.pendingReplies.filter((item) => item.jid !== jid);
-    delete state.awaitingNotes[jid];
-  } else if (mode === 'blocked') {
-    delete state.blocked[jid];
-  }
-
-  save();
-}
-
-function getSummary() {
-  const contacts = Object.values(state.contacts).map((contact) => {
-    const counters = contact.counters || {};
-    const total =
-      (counters.messages || 0) +
-      (counters.menus || 0) +
-      (counters.respostas || 0) +
-      (counters.stickers || 0) +
-      (counters.piadas || 0) +
-      (counters.motivacionais || 0) +
-      (counters.romanticas || 0) +
-      (counters.manualReplies || 0);
-
-    return {
-      ...contact,
-      total,
-      blocked: !!state.blocked[contact.jid],
-      girlfriend: !!state.special.girlfriendJids[contact.jid]
-    };
-  });
-
-  contacts.sort((a, b) => {
-    return new Date(b.lastSeenAt || b.firstSeenAt) - new Date(a.lastSeenAt || a.firstSeenAt);
-  });
-
-  const totals = contacts.reduce(
-    (acc, contact) => {
-      const counters = contact.counters || {};
-      acc.contacts += 1;
-      acc.messages += counters.messages || 0;
-      acc.menus += counters.menus || 0;
-      acc.respostas += counters.respostas || 0;
-      acc.stickers += counters.stickers || 0;
-      acc.piadas += counters.piadas || 0;
-      acc.motivacionais += counters.motivacionais || 0;
-      acc.romanticas += counters.romanticas || 0;
-      acc.manualReplies += counters.manualReplies || 0;
-      acc.total += contact.total || 0;
-      return acc;
-    },
-    {
-      contacts: 0,
-      messages: 0,
-      menus: 0,
-      respostas: 0,
-      stickers: 0,
-      piadas: 0,
-      motivacionais: 0,
-      romanticas: 0,
-      manualReplies: 0,
-      pendingOpen: state.pendingReplies.filter((item) => item.status !== 'done').length,
-      total: 0
-    }
-  );
-
-  return {
-    stats: state.stats,
-    contacts,
-    totals,
-    blocked: state.blocked,
-    special: state.special,
-    pendingReplies: state.pendingReplies
-      .filter((item) => item.status !== 'done')
-      .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
-      .map((item, index) => ({ ...item, priority: index + 1 })),
-    resolvedReplies: state.pendingReplies.filter((item) => item.status === 'done').slice(-20)
-  };
-}
-
-load();
-
-module.exports = {
-  load,
-  save,
-  touchStats,
-  hasProcessedMessage,
-  markProcessedMessage,
-  getContact,
-  recordIncoming,
-  incrementCounter,
-  setAwaitingNote,
-  getAwaitingNote,
-  clearAwaitingNote,
-  addPendingReply,
-  resolvePendingReply,
-  setContactProfile,
-  isBlocked,
-  setBlocked,
-  isGirlfriend,
-  setGirlfriend,
-  clearContact,
-  getSummary
-};
+module.exports = { Store };
